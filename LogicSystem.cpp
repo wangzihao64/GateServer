@@ -1,5 +1,6 @@
 #include "LogicSystem.h"
 #include "HttpConnection.h"
+#include "VerifyGrpcClient.h"
 void LogicSystem::RegGet(std::string url,HttpHandler handler){
     _get_handlers.insert(make_pair(url,handler));
 }
@@ -32,18 +33,19 @@ LogicSystem::LogicSystem(){
             beast::ostream(connection->_response.body()) << jsonstr;
             return;
         }
-        if (src_root.isMember("email")){
-            auto email = src_root["email"].asString();
-            std::cout << "email is " << email << std::endl;
-            root["error"] = ErrorCodes::Success;
-            root["email"] = src_root["email"];
-        }else{
+        if (!src_root.isMember("email")){
             std::cout << "parse json failed " << std::endl;
             root["error"] = ErrorCodes::Error_Json;
             std::string jsonstr = root.toStyledString();
             beast::ostream(connection->_response.body()) << jsonstr;
             return;
+            
         }
+        auto email = src_root["email"].asString();
+        GetVarifyResp rsp = VerifyGrpcClient::GetInstance()->GetVarifyCode(email);
+        std::cout << "email is " << email << std::endl;
+        root["error"] = rsp.error();
+        root["email"] = src_root["email"];
         std::string jsonstr = root.toStyledString();
         beast::ostream(connection->_response.body()) << jsonstr;
         return;
